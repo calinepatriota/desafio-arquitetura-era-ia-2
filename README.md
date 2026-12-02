@@ -103,8 +103,8 @@ A baseline não é regenerada na main. A saída lista cada item com `baseline:` 
 
 **CI**: [`.github/workflows/gate.yml`](.github/workflows/gate.yml) roda em todo push e pull request. Ele sobe o ambiente do zero, roda os testes unitários e o gate, e publica o relatório como artefato.
 
-- Execução aprovada na main: LINK_MAIN
-- Execução reprovada por uma correção desfeita de propósito (PR que reverte a correção do INC-01): LINK_PR
+- Execução aprovada na main: https://github.com/calinepatriota/desafio-arquitetura-era-ia-2/actions/runs/46965444481
+- Execução reprovada por uma correção desfeita de propósito (PR que reverte a correção do INC-01): https://github.com/calinepatriota/desafio-arquitetura-era-ia-2/actions/runs/46965724078 (PR [#1](https://github.com/calinepatriota/desafio-arquitetura-era-ia-2/pull/1))
 
 ## Mapa de decisões
 
