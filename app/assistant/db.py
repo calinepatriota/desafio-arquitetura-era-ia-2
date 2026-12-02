@@ -28,20 +28,28 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+-- Caches de respostas: sempre por empresa (ADR 0001). A empresa entra na chave do cache exato
+-- e no filtro do semântico, e é a unidade de invalidação quando a base muda (ADR 0002).
 CREATE TABLE IF NOT EXISTS answer_cache (
     cache_key  TEXT PRIMARY KEY,
+    tenant_id  TEXT NOT NULL,
     question   TEXT NOT NULL,
     response   JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS answer_cache_tenant ON answer_cache (tenant_id);
+
 CREATE TABLE IF NOT EXISTS semantic_cache (
     id         BIGSERIAL PRIMARY KEY,
+    tenant_id  TEXT NOT NULL,
     question   TEXT NOT NULL,
     embedding  VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL,
     response   JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS semantic_cache_tenant ON semantic_cache (tenant_id);
 """
 
 

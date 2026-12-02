@@ -1,0 +1,47 @@
+# OpenTelemetry Collector da Vereda RH (ADR 0005).
+# A aplicação exporta só para cá; só o Collector exporta para o Jaeger.
+# É a última barreira antes do backend: redige CPF e salário de qualquer atributo,
+# inclusive do que alguém capturar por engano no futuro.
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Redação de dados pessoais em todos os atributos de texto: recurso, span e eventos.
+  # CPF formatado (000.000.000-00) e qualquer valor monetário rotulado como salário
+  # ("Salário: R$ 4.850,00", "salary": "R$ 4.850,00", "salário é R$ 4.850,00").
+  # ${...} é expansão de variável no Collector: grupos de captura se escrevem $${1}.
+  transform/redact-pii:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - 'replace_all_patterns(attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio|salary)(\\W{0,6})(R\\$\\s?)?\\d{1,3}(\\.\\d{3})*(,\\d{2})?", "$${1}$${2}[SALÁRIO REDIGIDO]")'
+      - context: span
+        statements:
+          - 'replace_all_patterns(attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio|salary)(\\W{0,6})(R\\$\\s?)?\\d{1,3}(\\.\\d{3})*(,\\d{2})?", "$${1}$${2}[SALÁRIO REDIGIDO]")'
+          - 'replace_pattern(name, "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF REDIGIDO]")'
+      - context: spanevent
+        statements:
+          - 'replace_all_patterns(attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF REDIGIDO]")'
+          - 'replace_all_patterns(attributes, "value", "(?i)(sal[aá]rio|salary)(\\W{0,6})(R\\$\\s?)?\\d{1,3}(\\.\\d{3})*(,\\d{2})?", "$${1}$${2}[SALÁRIO REDIGIDO]")'
+  batch:
+    timeout: 500ms
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/redact-pii, batch]
+      exporters: [otlp/jaeger]

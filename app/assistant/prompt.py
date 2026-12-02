@@ -1,8 +1,13 @@
-"""Montagem das mensagens enviadas ao modelo."""
+"""Montagem das mensagens enviadas ao modelo.
+
+Estrutura para o cache de prompt do provider, que é por prefixo (ADR 0003): o que é igual em toda
+chamada vem primeiro (MANUAL), e tudo o que varia vem depois, do menos para o mais volátil: a data e
+a hora atuais no fim do system, e a pergunta, a empresa e o contexto na mensagem do usuário.
+"""
 
 from datetime import datetime, timedelta, timezone
 
-from . import config
+from . import config, guard
 
 BRT = timezone(timedelta(hours=-3))
 
@@ -64,8 +69,10 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 
 
 def system_prompt() -> str:
+    # A data e a hora continuam em toda chamada (feature de 12/08), mas depois do prefixo estável:
+    # no começo, elas mudavam o primeiro caractere diferente e zeravam o cache do provider (INC-04).
     now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+    return f"{MANUAL}\nData e hora atual: {now}"
 
 
 def employee_block(employee: dict) -> str:
@@ -79,16 +86,24 @@ def employee_block(employee: dict) -> str:
     )
 
 
-def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: dict | None) -> list[dict]:
+def build_messages(tenant_id: str, question: str, chunks: list[dict],
+                   employee: dict | None) -> tuple[list[dict], int]:
+    """As mensagens e quantas linhas hostis foram retiradas dos trechos (ADR 0004)."""
     blocks = []
+    removed = 0
     if employee is not None:
         blocks.append(employee_block(employee))
     for c in chunks:
-        blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
+        # Os trechos são dados publicados por terceiros: só chegam ao modelo depois da política.
+        content, dropped = guard.sanitize(c["content"])
+        removed += dropped
+        blocks.append(f"[source: {c['doc_id']}]\n{content}\n")
+    # A pergunta fica numa linha só: quebras de linha não podem abrir um CONTEXT falso.
+    question = " ".join(question.split())
     user = (
         "TASK: answer\n"
         f"QUESTION: {question}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
-    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}]
+    return [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user}], removed
