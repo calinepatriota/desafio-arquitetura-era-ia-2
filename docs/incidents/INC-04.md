@@ -24,7 +24,7 @@ task=embed   input_tokens=12
 
 As duas chamadas compartilham cerca de 5.800 caracteres de instruções (≈ 1.440 tokens, o `MANUAL`), mas o provider não aproveita nada: `cached_tokens=0`. O cache de prompt do provider é por prefixo, e a primeira coisa da entrada serializada é `<|system|>\nData e hora atual: 2026-...T16:59:12.345678-03:00`, diferente a cada chamada.
 
-A conta bate com o relato. Sem cache: ≈1.650 tokens × US$ 2,50/1M ≈ US$ 0,0041 de entrada por chamada. Com o prefixo de ≈1.408 tokens (11 blocos de 128) lido do cache a US$ 0,25/1M: ≈ 240 × 2,50 + 1.408 × 0,25 ≈ US$ 0,00095. A entrada fica ≈ 3,4 vezes mais cara, a mesma proporção de US$ 1,59 → US$ 5,43 por dia. A lentidão também é explicada: o provider cobra 0,4 ms por token de entrada que não veio do cache (≈ +0,56 s por chamada).
+A conta bate com o relato. Sem cache: ≈1.650 tokens × US$ 2,50/1M ≈ US$ 0,0041 de entrada por chamada. Com o prefixo de ≈1.408 tokens (11 blocos de 128) lido do cache a US$ 0,25/1M: ≈ 240 × 2,50 + 1.408 × 0,25 ≈ US$ 0,00094. A entrada fica ≈ 3,4 vezes mais cara, a mesma proporção de US$ 1,59 → US$ 5,43 por dia. A lentidão também é explicada: o provider cobra 0,4 ms por token de entrada que não veio do cache (≈ +0,56 s por chamada).
 
 ## Causa no código
 
